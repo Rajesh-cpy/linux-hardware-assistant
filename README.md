@@ -1,36 +1,42 @@
 
 # Local Linux Hardware Q&A Assistant
 
-An AI-powered local Linux hardware assistant that answers natural-language questions about computer hardware using verified system information.
+A Python-based AI assistant that answers natural-language questions about a Linux system's hardware using verified system information and a locally running LLM.
+
+Instead of manually checking terminal commands, users can ask questions such as:
+
+- What processor does my system have?
+- How many CPU cores are available?
+- How much RAM is installed?
+- What storage devices are connected?
+- Which GPU is detected?
+- What motherboard and BIOS information is available?
 
 ## Features
 
-- Natural-language hardware questions.
-- Local LLM integration using Ollama and Qwen 2.5 3B.
-- CPU, RAM, storage, GPU and motherboard detection.
-- Approved hardware tool registry.
-- Secure subprocess execution using fixed commands.
-- Input validation and execution timeouts.
-- Hardware data validation using Pydantic.
-- Temporary hardware caching.
-- Multi-turn conversation memory.
-- Context-aware follow-up questions.
-- Deterministic storage responses.
-- Interactive terminal interface using Rich.
-- Automated security and reliability tests.
+- **Natural-language interaction:** Ask hardware-related questions in plain English.
+- **Local LLM integration:** Uses Ollama with Qwen 2.5 3B.
+- **Tool-based architecture:** Selects from predefined hardware inspection tools.
+- **Secure command execution:** Uses command allowlisting, argument validation, timeouts, and `shell=False`.
+- **Hardware information:** Collects CPU, RAM, storage, GPU, motherboard, BIOS, and memory-module details.
+- **Structured data validation:** Uses Pydantic schemas to validate collected hardware information.
+- **Conversation memory:** Supports multi-turn follow-up questions.
+- **Hardware caching:** Caches collected information to reduce repeated system queries.
+- **WSL2 support:** Includes Windows host hardware information retrieval where supported.
+- **Fallback routing:** Uses keyword-based routing if LLM-based tool selection fails.
 
-## Technology Stack
+## Tech Stack
 
-| Component | Technology |
+| Technology | Purpose |
 |---|---|
-| Language | Python 3 |
-| AI Model | Qwen 2.5 3B |
-| LLM Runtime | Ollama |
-| Data Validation | Pydantic |
-| System Monitoring | psutil |
-| CLI Interface | Rich |
-| Testing | unittest |
-| Environment | Ubuntu 24.04 / WSL2 |
+| Python | Core application |
+| Ollama | Local LLM runtime |
+| Qwen 2.5 3B | Hardware question understanding and responses |
+| Pydantic | Data validation |
+| psutil | System information |
+| Rich | Terminal interface |
+| Linux utilities | Hardware inspection |
+| Pytest | Automated testing |
 
 ## Project Structure
 
@@ -39,213 +45,115 @@ linux-hardware-assistant/
 ├── agent/
 │   ├── assistant.py
 │   ├── llm.py
+│   ├── memory.py
 │   ├── prompt.py
 │   ├── response.py
-│   ├── router.py
-│   └── memory.py
+│   └── router.py
 ├── core/
 │   ├── executor.py
 │   ├── parser.py
 │   └── schemas.py
 ├── tools/
-│   ├── registry.py
 │   ├── cpu.py
 │   ├── memory.py
 │   ├── storage.py
 │   ├── gpu.py
-│   └── motherboard.py
+│   ├── motherboard.py
+│   └── registry.py
 ├── tests/
-│   ├── test_security.py
-│   └── test_reliability.py
 ├── utils/
-│   └── system_check.py
 ├── app.py
 ├── requirements.txt
 └── README.md
 ```
 
+## Requirements
+
+- Python 3.11+
+- Linux or Ubuntu under WSL2
+- Ollama
+- Qwen 2.5 3B model
+- Required Linux utilities: `lscpu`, `lsblk`, `free`, `lspci`, and `dmidecode`
+
 ## Installation
 
-### 1. Install Linux dependencies
+### 1. Clone the repository
 
 ```bash
-sudo apt update
-
-sudo apt install -y \
-python3 python3-pip python3-venv \
-pciutils dmidecode util-linux procps
+git clone https://github.com/Rajesh-cpy/linux-hardware-assistant.git
+cd linux-hardware-assistant
 ```
 
-### 2. Clone or open the project
-
-```bash
-cd ~/linux-hardware-assistant
-```
-
-### 3. Create virtual environment
+### 2. Create a virtual environment
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
 ```
 
-### 4. Install Python dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Install Ollama
+### 4. Install and start Ollama
 
-Install Ollama and download the model:
+Install Ollama using its official Linux installation instructions:
+
+https://ollama.com/download
+
+Download the model:
 
 ```bash
 ollama pull qwen2.5:3b
 ```
 
-Ensure the Ollama service is running.
+Make sure the Ollama service is running.
 
-## Run the Application
+### 5. Run the application
 
 ```bash
 python app.py
 ```
 
-## Example Questions
+## Running Tests
 
-- What processor do I have?
-- How many physical and logical cores does my CPU have?
-- How much RAM is available?
-- Show my storage devices.
-- Which graphics processor is detected?
-- Show my complete hardware specifications.
-
-## CLI Commands
-
-| Command | Description |
-|---|---|
-| /help | Display help |
-| /clear | Clear conversation history |
-| /cache | Display hardware cache |
-| /refresh | Clear hardware cache |
-| /exit | Exit application |
-
-## Security Design
-
-- Only predefined hardware tools are permitted.
-- Arbitrary shell commands are not accepted.
-- Commands use fixed executable paths and arguments.
-- Subprocess execution uses shell=False.
-- Execution timeouts are enforced.
-- LLM tool selections are validated against an allowlist.
-- Hardware results are validated before AI response generation.
-- Hardware information is treated as untrusted input.
-
-## Testing
-
-Run the automated tests:
+Run the automated test suite:
 
 ```bash
-python -m unittest discover -s tests -v
+pytest -v
 ```
 
-Current test results:
+## Security Approach
 
-- Security tests: 8 passed.
-- Reliability tests: 8 passed.
-- Total: 16 passed.
+Security is an important part of this project.
 
-## Environment Limitations
+- The LLM can select only predefined tool names.
+- Arbitrary shell commands are never generated or executed by the LLM.
+- System commands use fixed executable paths and argument lists.
+- Subprocess execution uses `shell=False`.
+- Command timeouts prevent indefinite execution.
+- Hardware data is validated before being passed to the response generator.
+- The application is designed to run without requiring the entire process to execute as root.
 
-This project was developed and tested using Ubuntu 24.04 under WSL2.
+## Environment Notes
 
-WSL2 virtualizes hardware access. Therefore:
+This project was developed and tested in Ubuntu 24.04 under WSL2.
 
-- Reported RAM may represent memory available to WSL2.
-- Storage devices may appear as virtual disks.
-- Physical GPU identification may be unavailable.
-- Motherboard and BIOS details may not be exposed.
-
-The assistant reports unavailable information instead of assuming physical hardware specifications.
+Hardware information exposed through WSL2 can differ from information available directly on a physical Linux installation. Some physical hardware details may therefore be unavailable or reported as virtual devices.
 
 ## Future Improvements
 
-- Native Linux hardware detection.
-- Improved GPU detection and driver information.
-- More comprehensive hardware compatibility checks.
-- GUI interface.
-- Persistent conversation storage.
-- Additional automated integration tests.
+- Add a graphical user interface.
+- Support additional Linux hardware sensors.
+- Improve hardware-data visualization.
+- Add more comprehensive hardware compatibility checks.
+- Support additional local LLM models.
 
+## Author
 
+**Rajesh**
 
-## System Architecture
-
-The application follows a modular architecture with separate components for user interaction, AI reasoning, hardware detection, data validation and response generation.
-
-### Architecture Diagram
-
-```mermaid
-flowchart TD
-    A["User"] --> B["Rich CLI - app.py"]
-    B --> C["Assistant Orchestrator"]
-
-    C --> D["LLM Tool Selection - Ollama"]
-    D --> E["Tool Selection Validation"]
-
-    E --> F["Hardware Tool Registry"]
-    F --> G["CPU Detection"]
-    F --> H["RAM Detection"]
-    F --> I["Storage Detection"]
-    F --> J["GPU Detection"]
-    F --> K["Motherboard Detection"]
-
-    C <--> L["Hardware Cache"]
-    C <--> M["Conversation Memory"]
-
-    G --> N["Hardware Results"]
-    H --> N
-    I --> N
-    J --> N
-    K --> N
-
-    N --> O["Pydantic Validation"]
-    O --> P["AI Response Generation"]
-    P --> Q["Final Answer"]
-    Q --> B
-```
-
-### Component Responsibilities
-
-| Component | Responsibility |
-|---|---|
-| `app.py` | Provides the interactive terminal interface. |
-| `agent/assistant.py` | Coordinates the complete question-answering workflow. |
-| `agent/llm.py` | Selects approved hardware tools using Ollama. |
-| `agent/router.py` | Provides keyword-based routing fallback. |
-| `agent/prompt.py` | Defines system instructions for the assistant. |
-| `agent/response.py` | Generates answers from verified hardware data. |
-| `agent/memory.py` | Manages conversation history and hardware caching. |
-| `tools/registry.py` | Controls access to approved hardware functions. |
-| `tools/` | Collects CPU, RAM, storage, GPU and motherboard information. |
-| `core/executor.py` | Executes predefined system commands securely. |
-| `core/schemas.py` | Validates hardware snapshots using Pydantic. |
-| `utils/system_check.py` | Detects the Linux environment and available utilities. |
-| `tests/` | Contains automated security and reliability tests. |
-
-### Request Processing Workflow
-
-1. The user submits a natural-language question.
-2. The assistant passes the question and conversation context to the local LLM.
-3. The selected tool names are checked against the approved tool registry.
-4. Hardware information is retrieved from the cache or collected using the relevant hardware functions.
-5. The collected data is validated using Pydantic.
-6. The response generator creates an explanation using the verified hardware information.
-7. The answer is displayed in the terminal.
-8. The successful conversation turn is stored for follow-up questions.
-
-
-
-## License
-
-For educational and demonstration purposes.
+- GitHub: https://github.com/Rajesh-cpy
+- Portfolio: https://portfolio-q81q.vercel.app/

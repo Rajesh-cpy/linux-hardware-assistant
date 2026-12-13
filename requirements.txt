@@ -2,3 +2,4 @@ requests
 psutil
 pydantic
 rich
+pytest
