@@ -2,6 +2,7 @@
 import pytest
 
 from agent.response import get_deterministic_answer
+from agent.assistant import select_required_tools
 
 
 @pytest.fixture
@@ -67,9 +68,54 @@ def hardware_data():
                     },
                 },
             },
+            "get_storage_info": {
+                "status": "success",
+                "tool": "get_storage_info",
+                "data": {
+                    "status": "success",
+                    "environment": "WSL2",
+                    "total_devices": 3,
+                    "devices": [
+                        {
+                            "name": "sda",
+                            "model": "Virtual Disk",
+                            "size_bytes": 407298048,
+                            "size_gb": 0.38,
+                            "device_type": "Virtual/Unknown",
+                            "filesystem": "ext4",
+                            "mount_points": [None],
+                            "transport": "Unknown",
+                        },
+                        {
+                            "name": "sdb",
+                            "model": "Virtual Disk",
+                            "size_bytes": 2147487744,
+                            "size_gb": 2.0,
+                            "device_type": "Virtual/Unknown",
+                            "filesystem": "swap",
+                            "mount_points": ["[SWAP]"],
+                            "transport": "Unknown",
+                        },
+                        {
+                            "name": "sdc",
+                            "model": "Virtual Disk",
+                            "size_bytes": 1099511627776,
+                            "size_gb": 1024.0,
+                            "device_type": "Virtual/Unknown",
+                            "filesystem": "ext4",
+                            "mount_points": ["/mnt/wslg/distro", "/"],
+                            "transport": "Unknown",
+                        },
+                    ],
+                },
+            },
         }
     }
 
+
+# --------------------------------------------------
+# CPU Tests
+# --------------------------------------------------
 
 def test_cpu_model_answer(hardware_data):
     answer = get_deterministic_answer(
@@ -99,6 +145,10 @@ def test_cpu_frequency_answer(hardware_data):
     assert "3.29 GHz" in answer
     assert "3293.72 MHz" in answer
 
+
+# --------------------------------------------------
+# RAM Tests
+# --------------------------------------------------
 
 def test_physical_ram_answer(hardware_data):
     answer = get_deterministic_answer(
@@ -160,6 +210,148 @@ def test_ram_module_speed_answer(hardware_data):
     assert answer.count("Micron Technology") == 2
 
 
+# --------------------------------------------------
+# RAM Upgrade Routing Tests
+# --------------------------------------------------
+
+def test_ram_upgrade_selects_motherboard_tool():
+    routing_result = {
+        "status": "success",
+        "tools": ["get_memory_info"],
+    }
+
+    selected = select_required_tools(
+        "Can I upgrade my RAM?",
+        routing_result,
+    )
+
+    assert "get_memory_info" in selected
+    assert "get_motherboard_info" in selected
+
+
+def test_memory_upgrade_selects_motherboard_tool():
+    routing_result = {
+        "status": "success",
+        "tools": ["get_memory_info"],
+    }
+
+    selected = select_required_tools(
+        "Can I increase my memory capacity?",
+        routing_result,
+    )
+
+    assert "get_motherboard_info" in selected
+
+
+def test_unrelated_upgrade_does_not_select_motherboard():
+    routing_result = {
+        "status": "success",
+        "tools": ["get_storage_info"],
+    }
+
+    selected = select_required_tools(
+        "Can I upgrade my storage?",
+        routing_result,
+    )
+
+    assert "get_motherboard_info" not in selected
+
+
+# --------------------------------------------------
+# Storage Tests
+# --------------------------------------------------
+
+def test_storage_devices_answer(hardware_data):
+    answer = get_deterministic_answer(
+        "What storage devices do I have?",
+        hardware_data,
+    )
+
+    assert "3 storage devices" in answer
+    assert "**sda**" in answer
+    assert "**sdb**" in answer
+    assert "**sdc**" in answer
+    assert "1024.00 GB" in answer
+
+
+def test_storage_answer_identifies_wsl2_virtual_devices(hardware_data):
+    answer = get_deterministic_answer(
+        "Tell me about my storage.",
+        hardware_data,
+    )
+
+    assert "WSL2 note" in answer
+    assert "Virtual/Unknown" in answer
+    assert "not confirmed separate physical laptop drives" in answer
+
+
+def test_storage_answer_does_not_invent_drive_type(hardware_data):
+    answer = get_deterministic_answer(
+        "What disks do I have?",
+        hardware_data,
+    )
+
+    assert "HDD" not in answer
+    assert "SSD" not in answer
+
+
+def test_storage_answer_does_not_mention_ram_slots(hardware_data):
+    answer = get_deterministic_answer(
+        "What storage devices do I have?",
+        hardware_data,
+    )
+
+    assert "RAM slot" not in answer
+    assert "occupied" not in answer
+
+
+def test_missing_storage_information_is_reported():
+    data = {
+        "tools": {
+            "get_storage_info": {
+                "status": "error",
+                "tool": "get_storage_info",
+                "message": "Unavailable",
+            }
+        }
+    }
+
+    answer = get_deterministic_answer(
+        "What storage devices do I have?",
+        data,
+    )
+
+    assert answer == "Storage device information is unavailable."
+
+
+def test_empty_storage_list_is_reported():
+    data = {
+        "tools": {
+            "get_storage_info": {
+                "status": "success",
+                "tool": "get_storage_info",
+                "data": {
+                    "status": "success",
+                    "environment": "WSL2",
+                    "total_devices": 0,
+                    "devices": [],
+                },
+            }
+        }
+    }
+
+    answer = get_deterministic_answer(
+        "What storage devices do I have?",
+        data,
+    )
+
+    assert answer == "No storage devices were detected."
+
+
+# --------------------------------------------------
+# Motherboard and BIOS Tests
+# --------------------------------------------------
+
 def test_motherboard_answer(hardware_data):
     answer = get_deterministic_answer(
         "Tell me about my motherboard.",
@@ -199,6 +391,10 @@ def test_missing_bios_information_is_reported():
 
     assert answer == "BIOS information is unavailable."
 
+
+# --------------------------------------------------
+# Missing Hardware Data Tests
+# --------------------------------------------------
 
 def test_missing_cpu_model_is_reported():
     data = {
@@ -248,6 +444,35 @@ def test_missing_ram_speed_is_reported():
 def test_unrelated_question_has_no_deterministic_answer(hardware_data):
     answer = get_deterministic_answer(
         "Tell me a joke.",
+        hardware_data,
+    )
+
+    assert answer is None
+
+
+
+def test_graphics_driver_question_does_not_trigger_storage(hardware_data):
+    answer = get_deterministic_answer(
+        "What graphics driver do I have?",
+        hardware_data,
+    )
+
+    assert answer is None
+
+
+def test_storage_drive_question_still_triggers_storage(hardware_data):
+    answer = get_deterministic_answer(
+        "What drives do I have?",
+        hardware_data,
+    )
+
+    assert answer is not None
+    assert "3 storage devices" in answer
+
+
+def test_ssd_question_does_not_trigger_storage_handler(hardware_data):
+    answer = get_deterministic_answer(
+        "Do I have an SSD?",
         hardware_data,
     )
 

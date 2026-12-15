@@ -157,6 +157,131 @@ def get_deterministic_answer(question, hardware_data):
         return "BIOS information is unavailable."
 
     # --------------------------------------------------
+    # Storage Information
+    # --------------------------------------------------
+
+    storage_terms = [
+        "storage",
+        "disk",
+        "disks",
+        "drive",
+        "drives",
+        "filesystem",
+        "file system"
+    ]
+
+    asks_storage = any(
+        re.search(
+            r"\b" + re.escape(term) + r"\b",
+            normalized
+        )
+        for term in storage_terms
+    )
+
+    if asks_storage:
+        storage = get_tool_data(
+            hardware_data,
+            "get_storage_info",
+            "storage"
+        )
+
+        devices = storage.get("devices", [])
+
+        if (
+            storage.get("status") != "success"
+            or not isinstance(devices, list)
+        ):
+            return "Storage device information is unavailable."
+
+        if not devices:
+            return "No storage devices were detected."
+
+        descriptions = []
+
+        for device in devices:
+            if not isinstance(device, dict):
+                continue
+
+            name = device.get("name")
+            size_gb = device.get("size_gb")
+            device_type = device.get("device_type")
+            model = device.get("model")
+            filesystem = device.get("filesystem")
+            mount_points = device.get("mount_points")
+
+            if not isinstance(name, str) or not name.strip():
+                continue
+
+            details = []
+
+            if is_valid_number(size_gb):
+                details.append(f"{size_gb:.2f} GB")
+
+            if (
+                isinstance(device_type, str)
+                and device_type.strip()
+            ):
+                details.append(device_type.strip())
+
+            if isinstance(model, str) and model.strip():
+                details.append(model.strip())
+
+            if (
+                isinstance(filesystem, str)
+                and filesystem.strip()
+            ):
+                details.append(f"Filesystem: {filesystem.strip()}")
+
+            if isinstance(mount_points, list):
+                valid_mounts = [
+                    mount.strip()
+                    for mount in mount_points
+                    if isinstance(mount, str) and mount.strip()
+                ]
+
+                if valid_mounts:
+                    details.append(
+                        "Mounted at: " + ", ".join(valid_mounts)
+                    )
+
+            descriptions.append(
+                f"- **{name.strip()}**: "
+                + (
+                    ", ".join(details)
+                    if details
+                    else "Additional device details unavailable"
+                )
+            )
+
+        if not descriptions:
+            return "Storage device information is unavailable."
+
+        total_devices = storage.get("total_devices")
+
+        if (
+            type(total_devices) is not int
+            or total_devices < len(descriptions)
+        ):
+            total_devices = len(descriptions)
+
+        answer = (
+            f"Your system exposes **{total_devices} storage devices**:\n\n"
+            + "\n".join(descriptions)
+        )
+
+        environment = storage.get("environment")
+
+        if isinstance(environment, str) and environment.upper() == "WSL2":
+            answer += (
+                "\n\n**WSL2 note:** These are the block devices visible "
+                "inside your Linux environment. Devices identified as "
+                "Virtual/Unknown are virtual devices, not confirmed "
+                "separate physical laptop drives."
+            )
+
+        return answer
+
+    # --------------------------------------------------
     # RAM Upgrade Capacity
     # --------------------------------------------------
 
@@ -701,6 +826,18 @@ MOTHERBOARD RULES:
 - maximum_supported_capacity represents the reported
   motherboard maximum capacity.
 - Never invent RAM compatibility or upgrade guarantees.
+
+STORAGE RULES:
+
+- storage.devices contains the detected block devices.
+- Use only the supplied device names, sizes, filesystems,
+  mount points and device types.
+- Never assume a device is an HDD or SSD.
+- Virtual/Unknown means the physical drive type is not verified.
+- In WSL2, distinguish Linux-visible virtual devices from
+  confirmed physical laptop drives.
+- Do not include RAM slot or motherboard information in
+  a storage-only answer.
 
 RESPONSE RULES:
 

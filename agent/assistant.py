@@ -106,10 +106,30 @@ def select_required_tools(question, routing_result):
         "module speed"
     ]
 
-    if any(
+    # RAM upgrade questions need both installed RAM data
+    # and motherboard capacity / slot information.
+    upgrade_terms = [
+        "upgrade",
+        "expand",
+        "increase",
+        "replace",
+        "add more"
+    ]
+
+    asks_ram_upgrade = (
+        any(term in normalized_question for term in upgrade_terms)
+        and any(
+            term in normalized_question
+            for term in ["ram", "memory"]
+        )
+    )
+
+    asks_motherboard_information = any(
         keyword in normalized_question
         for keyword in motherboard_keywords
-    ):
+    )
+
+    if asks_ram_upgrade or asks_motherboard_information:
         if "get_motherboard_info" not in selected_tools:
             selected_tools.append("get_motherboard_info")
 
