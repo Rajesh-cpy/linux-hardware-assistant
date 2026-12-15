@@ -53,7 +53,11 @@ def display_cache():
     table.add_column("Cached", justify="center")
 
     for name, cache in HARDWARE_CACHES.items():
-        status = "[green]Yes[/green]" if cache.is_valid() else "[red]No[/red]"
+        status = (
+            "[green]Yes[/green]"
+            if cache.is_valid()
+            else "[red]No[/red]"
+        )
         table.add_row(name, status)
 
     console.print(table)
@@ -73,28 +77,46 @@ def main():
 
             command = question.lower()
 
+            # Exit command.
             if command in ("/exit", "exit", "quit"):
                 console.print("[yellow]Goodbye![/yellow]")
                 break
 
+            # Help command.
             elif command == "/help":
                 display_help()
                 continue
 
+            # Clear conversation history.
             elif command == "/clear":
                 clear_conversation_history()
-                console.print("[green]Conversation history cleared.[/green]")
+                console.print(
+                    "[green]Conversation history cleared.[/green]"
+                )
                 continue
 
+            # Display cache status.
             elif command == "/cache":
                 display_cache()
                 continue
 
+            # Refresh hardware cache.
             elif command == "/refresh":
                 clear_hardware_cache()
-                console.print("[green]Hardware cache cleared.[/green]")
+                console.print(
+                    "[green]Hardware cache cleared.[/green]"
+                )
                 continue
 
+            # Reject unknown slash commands.
+            elif command.startswith("/"):
+                console.print(
+                    "[yellow]Unknown command. "
+                    "Type /help to see available commands.[/yellow]"
+                )
+                continue
+
+            # Process normal hardware questions.
             with console.status(
                 "[cyan]Analyzing your hardware...[/cyan]",
                 spinner="dots"
@@ -129,7 +151,10 @@ def main():
             else:
                 console.print(
                     Panel(
-                        result.get("message", "Something went wrong."),
+                        result.get(
+                            "message",
+                            "Something went wrong."
+                        ),
                         title="Assistant",
                         border_style="red"
                     )

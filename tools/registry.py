@@ -6,7 +6,7 @@ from tools.gpu import get_gpu_info
 from tools.motherboard import get_motherboard_info
 
 
-# Only these predefined tools can be called by the assistant.
+# Only predefined hardware functions can be executed.
 TOOL_REGISTRY = {
     "get_cpu_info": get_cpu_info,
     "get_memory_info": get_memory_info,
@@ -27,6 +27,7 @@ TOOL_DESCRIPTIONS = {
 
 def list_available_tools():
     """Return the predefined tools available to the assistant."""
+
     return [
         {
             "name": name,
@@ -37,28 +38,50 @@ def list_available_tools():
 
 
 def execute_registered_tool(tool_name):
-    """Execute a tool only if it exists in the allow-list."""
+    """Execute and safely validate a registered hardware tool."""
 
-    if tool_name not in TOOL_REGISTRY:
+    if (
+        not isinstance(tool_name, str)
+        or tool_name not in TOOL_REGISTRY
+    ):
         return {
             "status": "error",
-            "message": f"Tool '{tool_name}' is not allowed."
+            "message": "The requested hardware tool is not allowed."
         }
 
     try:
         result = TOOL_REGISTRY[tool_name]()
 
+        if not isinstance(result, dict):
+            return {
+                "status": "error",
+                "tool": tool_name,
+                "message": "The hardware tool returned invalid data."
+            }
+
+        # Some hardware tools return their own execution status.
+        # Do not wrap an unsuccessful result as successful.
+        if result.get("status") == "error":
+            return {
+                "status": "error",
+                "tool": tool_name,
+                "message": "The hardware information could not be collected."
+            }
+
+        # CPU and memory tools return normalized dictionaries
+        # without a top-level execution status. Those are valid.
         return {
             "status": "success",
             "tool": tool_name,
             "data": result
         }
 
-    except Exception as error:
+    except Exception:
+        # Never expose internal exception details.
         return {
             "status": "error",
             "tool": tool_name,
-            "message": str(error)
+            "message": "The hardware information could not be collected."
         }
 
 

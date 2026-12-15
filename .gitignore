@@ -1,6 +1,8 @@
+
 # Python cache
 __pycache__/
 *.py[cod]
+*$py.class
 
 # Virtual environments
 venv/
@@ -11,11 +13,23 @@ env/
 .env
 .env.*
 !.env.example
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Testing and coverage
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
 
 # Editors and operating systems
 .vscode/
@@ -26,7 +40,12 @@ Thumbs.db
 # Logs and temporary files
 *.log
 *.tmp
+*.swp
+*.bak
 
 # Local models and generated cache
 models/
 data/cache/
+
+# Jupyter
+.ipynb_checkpoints/

@@ -2,15 +2,22 @@
 import re
 
 
-# Maps hardware-related keywords to approved tools.
 TOOL_KEYWORDS = {
     "get_cpu_info": [
         "cpu", "processor", "cores", "threads",
         "frequency", "clock speed", "architecture"
     ],
     "get_memory_info": [
-        "ram", "memory", "swap", "available memory",
-        "memory usage", "memory usage percentage"
+        "ram", "memory", "swap",
+        "available memory", "memory usage",
+        "memory usage percentage",
+        "physical memory", "physical ram",
+        "host ram", "host memory",
+        "installed memory", "installed ram",
+        "windows ram", "linux ram",
+        "windows memory", "linux memory",
+        "wsl", "wsl2", "linux-visible",
+        "memory allocation"
     ],
     "get_storage_info": [
         "storage", "disk", "drive", "ssd", "hdd",
@@ -45,6 +52,29 @@ def route_question(question: str) -> dict:
 
     normalized = normalize_question(question)
 
+    # Detect comparisons between Windows host and Linux/WSL.
+    # Example: Why does Windows show 16 GB but Linux shows 7.43 GB?
+    has_windows = "windows" in normalized
+    has_linux_environment = (
+        "linux" in normalized
+        or "wsl" in normalized
+    )
+    has_memory_measurement = (
+        "ram" in normalized
+        or "memory" in normalized
+        or "gb" in normalized
+    )
+
+    if (
+        has_windows
+        and has_linux_environment
+        and has_memory_measurement
+    ):
+        return {
+            "status": "success",
+            "tools": ["get_memory_info"]
+        }
+
     # Detect requests for complete hardware information.
     all_hardware_keywords = [
         "all hardware",
@@ -72,7 +102,10 @@ def route_question(question: str) -> dict:
     if not selected_tools:
         return {
             "status": "not_found",
-            "message": "I couldn't identify the hardware category. Please ask about CPU, RAM, storage, GPU or motherboard.",
+            "message": (
+                "I couldn't identify the hardware category. "
+                "Please ask about CPU, RAM, storage, GPU or motherboard."
+            ),
             "tools": []
         }
 

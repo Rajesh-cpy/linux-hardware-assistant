@@ -1,8 +1,10 @@
 
 import platform
 import re
+import shutil
 import subprocess
 from pathlib import Path
+
 
 VENDORS = {
     "10de": "NVIDIA",
@@ -12,8 +14,15 @@ VENDORS = {
 
 
 def get_nvidia_details():
+    # NVIDIA detection is optional.
+    # Resolve the executable safely and use its absolute path.
+    nvidia_smi_path = shutil.which("nvidia-smi")
+
+    if not nvidia_smi_path:
+        return []
+
     command = [
-        "nvidia-smi",
+        nvidia_smi_path,
         "--query-gpu=name,memory.total,driver_version",
         "--format=csv,noheader,nounits"
     ]
@@ -47,7 +56,7 @@ def get_nvidia_details():
 
 
 def get_gpu_info():
-    command = ["lspci", "-Dnn"]
+    command = ["/usr/bin/lspci", "-Dnn"]
 
     is_wsl = "microsoft" in platform.release().lower()
 
@@ -104,7 +113,9 @@ def get_gpu_info():
             ):
                 device["model"] = nvidia_details[index]["model"]
                 device["memory_mb"] = nvidia_details[index]["memory_mb"]
-                device["driver_version"] = nvidia_details[index]["driver_version"]
+                device["driver_version"] = (
+                    nvidia_details[index]["driver_version"]
+                )
 
         physical_gpu_identified = any(
             device["physical_gpu_confirmed"]
@@ -127,8 +138,20 @@ def get_gpu_info():
             "message": "lspci utility is not installed."
         }
 
-    except subprocess.SubprocessError as error:
+    except subprocess.TimeoutExpired:
         return {
             "status": "error",
-            "message": str(error)
+            "message": "GPU detection timed out."
+        }
+
+    except subprocess.CalledProcessError:
+        return {
+            "status": "error",
+            "message": "GPU detection command failed."
+        }
+
+    except OSError:
+        return {
+            "status": "error",
+            "message": "GPU detection utility is unavailable."
         }

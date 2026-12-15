@@ -1,10 +1,61 @@
 
+import copy
 import json
 import platform
 import re
 import subprocess
+import time
+
 from datetime import datetime, timezone
 from pathlib import Path
+
+
+# --------------------------------------------------
+# Shared Cache Configuration
+# --------------------------------------------------
+
+MOTHERBOARD_CACHE_TTL = 30
+
+_motherboard_cache = None
+_motherboard_cached_at = None
+
+
+# --------------------------------------------------
+# PowerShell Query Allowlist
+# --------------------------------------------------
+
+POWERSHELL_QUERIES = {
+    "baseboard": (
+        "Get-CimInstance Win32_BaseBoard | "
+        "Select-Object Manufacturer, Product, Model | "
+        "ConvertTo-Json -Compress"
+    ),
+    "bios": (
+        "Get-CimInstance Win32_BIOS | "
+        "Select-Object Manufacturer, SMBIOSBIOSVersion, ReleaseDate | "
+        "ConvertTo-Json -Compress"
+    ),
+    "memory_array": (
+        "Get-CimInstance Win32_PhysicalMemoryArray | "
+        "Select-Object -First 1 MemoryDevices, MaxCapacity | "
+        "ConvertTo-Json -Compress"
+    ),
+    "memory_modules": (
+        "ConvertTo-Json -InputObject @("
+        "Get-CimInstance Win32_PhysicalMemory | "
+        "Select-Object DeviceLocator, Capacity, Manufacturer, Speed"
+        ") -Compress"
+    )
+}
+
+
+def clear_motherboard_cache():
+    """Clear shared motherboard hardware information."""
+
+    global _motherboard_cache, _motherboard_cached_at
+
+    _motherboard_cache = None
+    _motherboard_cached_at = None
 
 
 # --------------------------------------------------
@@ -26,11 +77,21 @@ def is_wsl():
 # Windows Hardware Detection
 # --------------------------------------------------
 
-def run_powershell_json(script):
+def run_powershell_json(query_name):
     """
-    Execute a predefined, read-only PowerShell query.
-    Never accept PowerShell scripts from user input.
+    Execute only a predefined, read-only PowerShell query.
+
+    Arbitrary PowerShell scripts and unknown query names
+    are rejected before subprocess execution.
     """
+
+    if (
+        not isinstance(query_name, str)
+        or query_name not in POWERSHELL_QUERIES
+    ):
+        return None
+
+    script = POWERSHELL_QUERIES[query_name]
 
     command = [
         "powershell.exe",
@@ -108,37 +169,12 @@ def normalize_wmi_date(value):
 def get_windows_motherboard_info():
     """Collect host motherboard and RAM information through WMI."""
 
-    baseboard_script = (
-        "Get-CimInstance Win32_BaseBoard | "
-        "Select-Object Manufacturer, Product, Model | "
-        "ConvertTo-Json -Compress"
-    )
-
-    bios_script = (
-        "Get-CimInstance Win32_BIOS | "
-        "Select-Object Manufacturer, SMBIOSBIOSVersion, ReleaseDate | "
-        "ConvertTo-Json -Compress"
-    )
-
-    memory_array_script = (
-        "Get-CimInstance Win32_PhysicalMemoryArray | "
-        "Select-Object -First 1 MemoryDevices, MaxCapacity | "
-        "ConvertTo-Json -Compress"
-    )
-
-    memory_modules_script = (
-        "ConvertTo-Json -InputObject @("
-        "Get-CimInstance Win32_PhysicalMemory | "
-        "Select-Object DeviceLocator, Capacity, Manufacturer, Speed"
-        ") -Compress"
-    )
-
-    baseboard = run_powershell_json(baseboard_script)
-    bios = run_powershell_json(bios_script)
-    memory_array = run_powershell_json(memory_array_script)
+    baseboard = run_powershell_json("baseboard")
+    bios = run_powershell_json("bios")
+    memory_array = run_powershell_json("memory_array")
 
     memory_modules = normalize_list(
-        run_powershell_json(memory_modules_script)
+        run_powershell_json("memory_modules")
     )
 
     baseboard = baseboard if isinstance(baseboard, dict) else {}
@@ -345,11 +381,32 @@ def get_linux_motherboard_info():
 
 
 # --------------------------------------------------
-# Main Public Function
+# Main Public Function with Shared Cache
 # --------------------------------------------------
 
 def get_motherboard_info():
+    """
+    Return motherboard information using a shared TTL cache.
 
+    Both memory and motherboard tools use this function.
+    This prevents repeated WMI/DMI collection within the TTL.
+    """
+
+    global _motherboard_cache, _motherboard_cached_at
+
+    # Return cached data if it is still valid.
+    if (
+        _motherboard_cache is not None
+        and _motherboard_cached_at is not None
+    ):
+        elapsed = time.monotonic() - _motherboard_cached_at
+
+        if elapsed <= MOTHERBOARD_CACHE_TTL:
+            return copy.deepcopy(_motherboard_cache)
+
+        clear_motherboard_cache()
+
+    # Collect fresh hardware information.
     if is_wsl():
         windows_result = get_windows_motherboard_info()
 
@@ -361,8 +418,19 @@ def get_motherboard_info():
             motherboard.get("bios_vendor"),
             motherboard.get("bios_version")
         ]):
-            return windows_result
+            result = windows_result
+        else:
+            result = get_linux_motherboard_info()
+    else:
+        result = get_linux_motherboard_info()
 
-        return get_linux_motherboard_info()
+    # Cache only successful, structurally valid results.
+    if (
+        isinstance(result, dict)
+        and result.get("status") == "success"
+        and isinstance(result.get("motherboard"), dict)
+    ):
+        _motherboard_cache = copy.deepcopy(result)
+        _motherboard_cached_at = time.monotonic()
 
-    return get_linux_motherboard_info()
+    return copy.deepcopy(result)

@@ -1,6 +1,5 @@
 
 import subprocess
-from typing import Optional
 
 
 # Fixed, predefined commands only.
@@ -24,19 +23,23 @@ def run_system_command(
 ) -> dict:
     """Execute a predefined system command safely."""
 
-    if command_name not in ALLOWED_COMMANDS:
+    if (
+        not isinstance(command_name, str)
+        or command_name not in ALLOWED_COMMANDS
+    ):
         return {
             "status": "error",
             "message": "Command is not allowed."
         }
 
-    if not isinstance(timeout, int) or not 1 <= timeout <= 10:
+    # bool is a subclass of int in Python, so use exact type checking.
+    if type(timeout) is not int or not 1 <= timeout <= 10:
         return {
             "status": "error",
             "message": "Timeout must be between 1 and 10 seconds."
         }
 
-    command = ALLOWED_COMMANDS[command_name]
+    command = list(ALLOWED_COMMANDS[command_name])
 
     try:
         result = subprocess.run(
@@ -60,14 +63,14 @@ def run_system_command(
             "message": f"{command_name} command timed out."
         }
 
-    except subprocess.CalledProcessError as error:
+    except subprocess.CalledProcessError:
         return {
             "status": "error",
-            "message": error.stderr.strip() or "Command execution failed."
+            "message": f"{command_name} command execution failed."
         }
 
-    except OSError as error:
+    except OSError:
         return {
             "status": "error",
-            "message": str(error)
+            "message": "System command could not be executed."
         }

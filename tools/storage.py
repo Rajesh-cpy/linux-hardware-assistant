@@ -6,7 +6,10 @@ import subprocess
 
 def get_storage_info():
     command = [
-        "lsblk", "-J", "-b", "-o",
+        "/usr/bin/lsblk",
+        "-J",
+        "-b",
+        "-o",
         "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,ROTA,TRAN"
     ]
 
@@ -42,9 +45,15 @@ def get_storage_info():
 
                 devices.append({
                     "name": device.get("name"),
-                    "model": (device.get("model") or "").strip() or "Unknown",
+                    "model": (
+                        (device.get("model") or "").strip()
+                        or "Unknown"
+                    ),
                     "size_bytes": size_bytes,
-                    "size_gb": round(size_bytes / (1024 ** 3), 2),
+                    "size_gb": round(
+                        size_bytes / (1024 ** 3),
+                        2
+                    ),
                     "device_type": device_type,
                     "filesystem": device.get("fstype"),
                     "mount_points": device.get("mountpoints") or [],
@@ -70,14 +79,20 @@ def get_storage_info():
             "message": "Storage detection timed out."
         }
 
-    except subprocess.CalledProcessError as error:
+    except subprocess.CalledProcessError:
         return {
             "status": "error",
-            "message": error.stderr.strip() or "lsblk execution failed."
+            "message": "Storage detection command failed."
         }
 
-    except (json.JSONDecodeError, OSError) as error:
+    except json.JSONDecodeError:
         return {
             "status": "error",
-            "message": str(error)
+            "message": "Storage detection returned invalid data."
+        }
+
+    except OSError:
+        return {
+            "status": "error",
+            "message": "Storage detection utility is unavailable."
         }

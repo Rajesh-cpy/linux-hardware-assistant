@@ -47,11 +47,26 @@ class TestCommandExecutorSecurity(unittest.TestCase):
 
         self.assertEqual(result["status"], "error")
 
+    def test_non_string_command_is_rejected(self):
+        result = run_system_command(["cpu"])
+
+        self.assertEqual(result["status"], "error")
+
     def test_excessive_timeout_is_rejected(self):
         result = run_system_command("cpu", timeout=100)
 
         self.assertEqual(result["status"], "error")
         self.assertIn("Timeout", result["message"])
+
+    def test_boolean_timeout_is_rejected(self):
+        result = run_system_command("cpu", timeout=True)
+
+        self.assertEqual(result["status"], "error")
+
+    def test_string_timeout_is_rejected(self):
+        result = run_system_command("cpu", timeout="5")
+
+        self.assertEqual(result["status"], "error")
 
     @patch("core.executor.subprocess.run")
     def test_allowed_command_uses_shell_false(self, mock_run):
@@ -71,6 +86,34 @@ class TestCommandExecutorSecurity(unittest.TestCase):
         self.assertEqual(
             mock_run.call_args.args[0],
             ["/usr/bin/lscpu"]
+        )
+
+    @patch("core.executor.subprocess.run")
+    def test_command_timeout_is_handled(self, mock_run):
+        import subprocess
+
+        mock_run.side_effect = subprocess.TimeoutExpired(
+            cmd=["/usr/bin/lscpu"],
+            timeout=5
+        )
+
+        result = run_system_command("cpu")
+
+        self.assertEqual(result["status"], "error")
+        self.assertIn("timed out", result["message"])
+
+    @patch("core.executor.subprocess.run")
+    def test_os_error_does_not_expose_system_details(self, mock_run):
+        mock_run.side_effect = OSError(
+            "Sensitive internal system path"
+        )
+
+        result = run_system_command("cpu")
+
+        self.assertEqual(result["status"], "error")
+        self.assertNotIn(
+            "Sensitive internal system path",
+            result["message"]
         )
 
 
