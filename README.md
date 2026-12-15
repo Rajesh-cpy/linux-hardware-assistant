@@ -1,46 +1,53 @@
 # Local Linux Hardware Q&A Assistant
 
-A Python-based AI assistant that answers natural-language questions about Linux system hardware using verified system information and a locally running Large Language Model (LLM).
+![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
+![Ollama](https://img.shields.io/badge/LLM-Ollama-black)
+![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20WSL2-orange)
+![Tests](https://img.shields.io/badge/Tests-106%20Passed-success)
 
-Instead of manually executing terminal commands, users can ask questions such as:
+A Python-based AI assistant that answers natural-language questions about computer hardware using verified system information and a locally running Large Language Model (LLM).
+
+Instead of manually running terminal commands, users can ask questions such as:
 
 - What processor does my laptop have?
-- How many CPU cores are available?
+- How many CPU cores and threads are available?
 - How much physical RAM is installed?
-- How much RAM is available?
+- How much RAM can Linux currently access?
 - Can I upgrade my RAM?
 - How many memory slots are occupied?
 - What speed are my RAM modules?
-- What storage devices and GPU are detected?
-- What motherboard and BIOS information is available?
+- What storage devices are detected?
+- What graphics driver is available?
+- What motherboard and BIOS information can be retrieved?
 
-The assistant combines deterministic hardware detection, controlled tool execution, contextual conversation routing, structured data validation, caching, and local AI response generation.
+The project combines controlled hardware-tool execution, structured data validation, contextual routing, caching, deterministic responses, and local AI processing.
 
 ## Features
 
-- **Natural Language Hardware Queries:** Ask questions about CPU, RAM, storage, GPU, motherboard, and BIOS.
-- **Contextual Conversations:** Understand follow-up questions using recent conversation history.
-- **Intelligent Tool Routing:** Combines keyword-based routing, contextual routing, and Ollama-powered tool selection.
-- **Controlled Tool Execution:** Only predefined and registered hardware tools can be executed.
-- **Structured Hardware Data:** Collects and normalizes hardware information into structured JSON.
-- **Data Validation:** Uses Pydantic schemas to validate collected hardware information.
-- **Hardware Data Caching:** Reuses recently collected information to reduce unnecessary system calls.
-- **Local AI Processing:** Uses Ollama to run an LLM locally without requiring a cloud-based AI API.
-- **Conversation Memory:** Maintains a bounded history of recent interactions.
-- **Deterministic Responses:** Handles supported hardware questions directly using verified hardware data.
-- **Graceful Error Handling:** Handles unavailable hardware information and unsupported questions without inventing results.
-- **Rich CLI Interface:** Provides an interactive terminal experience.
+- **Natural-language hardware queries:** Ask about CPU, RAM, storage, GPU, motherboard, and BIOS.
+- **Contextual conversations:** Understand follow-up questions using recent conversation history.
+- **Intelligent tool routing:** Combines keyword-based routing, contextual routing, and LLM-assisted tool selection.
+- **Controlled tool execution:** Only predefined and registered hardware tools can be executed.
+- **Structured hardware data:** Collects and normalizes system information into JSON.
+- **Data validation:** Uses Pydantic schemas to validate collected hardware information.
+- **Hardware caching:** Reuses recently collected information to reduce unnecessary system calls.
+- **Local AI processing:** Uses Ollama to run an LLM locally without requiring a cloud-based AI API.
+- **Conversation memory:** Maintains a bounded history of recent interactions.
+- **Deterministic responses:** Answers supported hardware questions directly from verified data.
+- **RAM upgrade analysis:** Combines installed memory, motherboard capacity, and memory-slot information.
+- **WSL2 awareness:** Distinguishes Linux-visible resources from available Windows host hardware information.
+- **Graceful error handling:** Reports unavailable information instead of inventing hardware details.
+- **Rich CLI:** Provides an interactive terminal interface.
 
 ## Architecture
 
-The application follows a modular hardware-query pipeline.
+The application follows a modular pipeline that separates question understanding, tool selection, hardware collection, validation, and response generation.
 
-### Architecture Diagram
+### Architecture diagram
 
 ```mermaid
 flowchart TD
     A[User Question] --> B[Keyword Router]
-
     B -->|No direct match| C[Contextual Router]
     C -->|No context match| D[Ollama LLM Router]
 
@@ -50,52 +57,53 @@ flowchart TD
 
     E --> F[Hardware Tool Registry]
     F --> G[Hardware Data Collection]
-
     G --> H[Secure Command Execution]
-    H --> I[Parsing and Normalization]
 
-    I --> J[Pydantic Schema Validation]
+    H --> I[Parsing and Normalization]
+    I --> J[Pydantic Validation]
     J --> K[Hardware Data Cache]
 
-    K --> L[Deterministic Response Handler]
-    L --> M[Local LLM Response Generation]
+    K --> L{Deterministic Answer Available?}
+    L -->|Yes| M[Deterministic Response]
+    L -->|No| N[Local LLM Response Generation]
 
-    M --> N[Hardware-Grounded Answer]
-    N --> O[Conversation Memory]
+    M --> O[Hardware-Grounded Answer]
+    N --> O
+    O --> P[Conversation Memory]
 ```
 
-### Request Processing Workflow
+### Request processing workflow
 
-1. **User Input:** The user asks a natural-language question about hardware.
-2. **Keyword Routing:** The keyword router identifies clearly defined hardware requests.
-3. **Contextual Routing:** If the request is a follow-up, the contextual router checks recent conversation history.
-4. **LLM Routing:** If deterministic routing cannot identify the required tools, Ollama selects from the available hardware tools.
-5. **Tool Validation:** Selected tools are checked against the registered tool allowlist.
-6. **Hardware Collection:** Approved tools collect information from Linux utilities and supported system interfaces.
-7. **Command Execution:** Fixed executable paths and arguments are used with subprocess timeouts and `shell=False`.
-8. **Data Processing:** Hardware information is parsed, normalized, and validated.
-9. **Caching:** Recently collected information is reused when available.
-10. **Response Generation:** Deterministic handlers or the local LLM generate an answer grounded in collected hardware data.
-11. **Conversation Memory:** Completed interactions are stored for subsequent contextual questions.
+1. **User input:** The user asks a natural-language hardware question.
+2. **Keyword routing:** Identifies clearly defined hardware requests.
+3. **Contextual routing:** Uses recent conversation history to interpret follow-up questions.
+4. **LLM routing:** Ollama selects from available hardware tools when deterministic routing cannot identify the required tools.
+5. **Tool validation:** Selected tools are checked against the registered tool allowlist.
+6. **Hardware collection:** Approved tools retrieve information from Linux utilities and supported system interfaces.
+7. **Secure execution:** Commands use controlled executable paths, predefined arguments, timeouts, and `shell=False`.
+8. **Data processing:** Hardware output is parsed, normalized, and validated.
+9. **Caching:** Recently collected hardware information is reused when available.
+10. **Response generation:** Deterministic handlers answer supported questions; otherwise, the local LLM generates a response grounded in collected data.
+11. **Conversation memory:** Completed interactions are retained for contextual follow-up questions.
 
-### Main Component Responsibilities
+### Main component responsibilities
 
 | Component | Responsibility |
 |---|---|
-| `agent/assistant.py` | Coordinates the assistant workflow |
+| `agent/assistant.py` | Coordinates the assistant workflow and tool selection |
 | `agent/router.py` | Keyword-based hardware query routing |
 | `agent/context.py` | Contextual follow-up question routing |
-| `agent/llm.py` | Local Ollama integration and LLM-based tool selection |
-| `agent/prompt.py` | Defines instructions for the local LLM |
-| `agent/response.py` | Generates deterministic hardware-grounded responses |
-| `agent/memory.py` | Manages hardware caching and conversation memory |
+| `agent/llm.py` | Ollama integration and LLM-assisted tool selection |
+| `agent/prompt.py` | Instructions for the local LLM |
+| `agent/response.py` | Deterministic hardware-grounded responses |
+| `agent/memory.py` | Hardware caching and conversation memory |
 | `tools/registry.py` | Registers and exposes approved hardware tools |
 | `tools/cpu.py` | CPU information collection |
 | `tools/memory.py` | RAM and memory information collection |
 | `tools/storage.py` | Storage device detection |
 | `tools/gpu.py` | GPU detection |
 | `tools/motherboard.py` | Motherboard, BIOS, and memory topology detection |
-| `core/executor.py` | Executes controlled Linux system commands |
+| `core/executor.py` | Controlled system command execution |
 | `core/parser.py` | Parses hardware command output |
 | `core/schemas.py` | Validates hardware information structures |
 
@@ -179,7 +187,7 @@ Hardware utilities include:
 - `lspci`
 - `nvidia-smi` (optional)
 
-Some utilities or hardware details may be unavailable depending on the Linux distribution, permissions, virtualization environment, or installed drivers.
+Hardware information availability depends on the operating system, permissions, virtualization environment, installed utilities, and hardware drivers.
 
 ## Installation and Setup
 
@@ -205,7 +213,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Install pytest if it is not already included:
+Install pytest if it is not already available:
 
 ```bash
 pip install pytest
@@ -213,7 +221,7 @@ pip install pytest
 
 ### 4. Install Ollama
 
-Download and install Ollama from:
+Download and install Ollama:
 
 https://ollama.com/download
 
@@ -229,7 +237,7 @@ ollama pull qwen2.5:3b
 curl http://127.0.0.1:11434/api/tags
 ```
 
-Ensure the Ollama service is running before starting the assistant.
+Make sure the Ollama service is running before starting the assistant.
 
 ### 7. Run the application
 
@@ -237,41 +245,87 @@ Ensure the Ollama service is running before starting the assistant.
 python app.py
 ```
 
+Use `/help` to view the available CLI commands and `/exit` to close the application.
+
 ## Example Interaction
+
+### CPU information
+
+```text
+You: What processor does my laptop have?
+
+Assistant: Your detected processor is AMD Ryzen 5 5600H
+with Radeon Graphics.
+```
+
+### RAM information
 
 ```text
 You: How much RAM does my laptop have?
 
-Assistant: Your system has 16 GB of physical RAM.
-Linux running inside WSL2 can access approximately
-7.43 GB in the current environment.
+Assistant: Your laptop has 16.00 GB of installed physical RAM.
+WSL2 currently sees approximately 7.43 GB of RAM.
 ```
+
+### RAM upgrade analysis
 
 ```text
-You: Can I upgrade it?
+You: Can I upgrade my RAM?
 
-Assistant: Your motherboard supports up to 32 GB
-of RAM, and the currently detected configuration
-has 16 GB installed.
+Assistant: Your laptop currently has 16.0 GB of physical RAM
+installed. The motherboard reports a maximum supported
+capacity of 32.0 GB.
+
+Currently, 2 of 2 RAM slots are occupied. Increasing capacity
+may require replacing existing modules rather than adding
+another one.
 ```
+
+### Storage information
 
 ```text
-You: How many slots are occupied?
+You: What storage devices do I have?
 
-Assistant: Both memory slots are occupied.
-Each slot contains an 8 GB memory module.
+Assistant: Your system exposes 3 storage devices:
+
+- sda: 0.38 GB, Virtual/Unknown, ext4
+- sdb: 2.00 GB, Virtual/Unknown, swap
+- sdc: 1024.00 GB, Virtual/Unknown, ext4
+
+WSL2 note: These are the block devices visible inside the
+Linux environment, not confirmed separate physical drives.
 ```
+
+### Graphics information
 
 ```text
-You: What speed are they?
+You: What graphics driver do I have?
 
-Assistant: The detected memory modules operate
-at 3200 MHz.
+Assistant: Your system has a graphics device identified as
+Microsoft Corporation Basic Render Driver.
+
+The environment does not confirm this as a physical GPU.
 ```
 
-The assistant uses recent conversation context to understand follow-up questions without requiring users to repeat the hardware category.
+Example values represent the development machine's observed hardware configuration. Results will vary across systems.
 
-*Example values represent the development machine's observed hardware configuration.*
+The assistant also supports contextual follow-ups, so users can ask questions such as "Can I upgrade it?" without repeating the hardware category.
+
+
+
+## Application Screenshots
+
+### CPU and RAM Information
+![CPU and RAM Demo](assets/cpu-ram-demo.png)
+
+### RAM Upgrade Analysis
+![RAM Upgrade Demo](assets/ram-upgrade-demo.png)
+
+### Storage and Graphics Information
+![Storage and GPU Demo](assets/storage-gpu-demo.png)
+
+
+
 
 ## Testing
 
@@ -280,12 +334,14 @@ The project includes automated tests covering:
 - Hardware tool routing
 - Contextual follow-up routing
 - Deterministic hardware responses
+- CPU, RAM, storage, motherboard, and BIOS responses
+- RAM upgrade tool selection
+- Hardware caching and cache expiration
 - Conversation memory
-- Hardware caching
-- Motherboard and BIOS information
 - PowerShell query allowlisting
 - Command execution security
 - Error handling and reliability
+- WSL2 hardware reporting
 
 Run the complete test suite:
 
@@ -305,21 +361,21 @@ Run Python compilation checks:
 python -m compileall -q agent tools core tests
 ```
 
-### Test Coverage
+### Latest test results
 
-The expanded test suite includes deterministic response checks, contextual routing, cache behavior, PowerShell allowlist validation, and subprocess security tests.
+**106 tests passed, with 14 subtests passed.**
 
-The latest expected full-suite result is **94 passed, with 14 subtests passed**. Run `pytest -v` to verify the result in your local environment.
+The full test suite completed successfully in approximately 2.18 seconds in the development environment.
 
 ## Security Approach
 
-Security is an important part of this application because it interacts with system-level hardware utilities.
+Security is important because the application interacts with system-level hardware utilities.
 
 The application follows these principles:
 
 - Uses a predefined registry of approved hardware tools.
 - Validates LLM-selected tools against the registered allowlist.
-- Rejects unknown tool names and unauthorized tool requests.
+- Rejects unknown tools and unauthorized tool requests.
 - Avoids arbitrary shell command execution.
 - Uses controlled executable paths and predefined argument lists.
 - Executes subprocesses with `shell=False`.
@@ -328,35 +384,36 @@ The application follows these principles:
 - Handles command failures without exposing unnecessary internal system details.
 - Avoids unnecessary root privileges.
 - Uses structured schemas to validate collected hardware data.
-- Prevents the LLM from treating unavailable or unverified information as confirmed hardware facts.
+- Prevents unavailable or unverified information from being presented as confirmed hardware facts.
 
-The LLM interprets questions and generates explanations. Actual hardware information is collected through registered system tools.
+The LLM is responsible for interpreting questions and generating explanations. Actual hardware information is collected through registered system tools.
 
 ## WSL2 Environment Notes
 
 This project was developed and tested using Ubuntu 24.04 inside WSL2 on Windows.
 
-WSL2 exposes a virtualized Linux environment, so some hardware information may differ from the physical Windows host.
+WSL2 provides a virtualized Linux environment. Therefore, Linux-visible hardware information may differ from the physical Windows host.
 
-For example:
+Important considerations:
 
 - Linux-visible RAM can be lower than the physical RAM installed in the laptop.
+- Storage devices exposed inside WSL2 may be virtual block devices rather than individually identifiable physical drives.
 - GPU detection may report a virtual or Microsoft Basic Render Driver instead of the physical GPU model.
 - Some motherboard and BIOS information may require Windows-side access.
 - Certain Linux hardware utilities may not expose complete physical hardware details inside WSL2.
 
-Where supported, the application uses Windows WMI through predefined PowerShell queries to retrieve host motherboard, BIOS, and memory module information.
+Where supported, the application uses predefined PowerShell WMI queries to retrieve Windows host motherboard, BIOS, and memory module information.
 
-The application distinguishes between Linux environment-visible resources and physical host hardware information rather than assuming they are identical.
+The assistant distinguishes between Linux environment-visible resources and physical host hardware information instead of assuming they are identical.
 
 ## Future Improvements
 
-- Add support for more hardware categories.
-- Improve hardware detection across different Linux distributions.
-- Expand GPU detection for NVIDIA, AMD, and integrated graphics.
+- Expand hardware detection across more Linux distributions.
+- Improve GPU detection for NVIDIA, AMD, and integrated graphics.
+- Add additional hardware categories and diagnostic tools.
 - Improve error recovery and fallback strategies.
 - Add a graphical user interface.
-- Expand automated tests across additional hardware configurations.
+- Expand automated tests across different hardware configurations.
 - Improve LLM routing reliability and response evaluation.
 
 ## Author
